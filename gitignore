@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Files the simulation generates while you play
+telemetry/
+replays/
+robot_car_best.json
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
