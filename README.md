@@ -32,8 +32,8 @@ Every run is recorded as telemetry (CSV) and as a replay you can watch back from
 ## Install
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/<Mushy056>/<Robot-Simulation>.git
+cd <Robot-Simulation>
 python -m venv venv
 # Windows: venv\Scripts\activate      macOS / Linux: source venv/bin/activate
 pip install -r requirements.txt
