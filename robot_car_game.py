@@ -45,7 +45,13 @@ replay viewer re-render the run from ANY camera (chase, the AI's view, overhead,
 person), pause, scrub and change speed. Press V on the finish screen to watch the run
 you just played, or R in the menu to browse earlier replays.
 Replay controls: SPACE pause/play, LEFT/RIGHT jump 5 s, UP/DOWN speed (0.25x-4x),
-C cycle camera, R restart, click or drag the timeline bar to seek, ESC back to the menu.
+C cycle camera, R restart, click or drag the timeline bar to seek, ESC back to the menu,
+E export the replay as an MP4 video, O open the videos folder.
+
+MP4 export (needs:  pip install imageio imageio-ffmpeg):  pick a camera in the replay viewer,
+press E, and the replay is re-rendered frame by frame (30 fps, with the HUD) into `videos/`.
+From the command line:  python robot_car_game_v2.py --export replays/<file>.npz [--camera N]
+(camera 0 = chase you, then chase the AI robot if there is one, then overhead, first person).
 
 Install:   pip install mujoco numpy pygame-ce      (plain `pygame` also works)
 Run:       python robot_car_game_v2.py
@@ -189,6 +195,7 @@ class Telemetry:
 
 
 REPLAY_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replays")
+VIDEO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos")
 
 
 class Recorder:
@@ -1876,6 +1883,8 @@ class ReplayViewer:
         self.snap = True
         self.last_idx = -1
         self.info = ""
+        self.name = "replay"
+        self.toast_text, self.toast_until = "", 0
         self.bar = pygame.Rect(60, H - 64, W - 120, 16)
         game.state = "racing"
         self.update(0.0)
@@ -1945,6 +1954,15 @@ class ReplayViewer:
         elif key == pygame.K_r:
             self.seek(0.0)
             self.playing = True
+        elif key == pygame.K_e:
+            return "export"
+        elif key == pygame.K_o:
+            open_folder(VIDEO_DIR)
+        return None
+
+    def say(self, text, secs=5.0):
+        self.toast_text = text
+        self.toast_until = pygame.time.get_ticks() + int(secs * 1000)
 
     def on_click(self, pos):
         if self.bar.inflate(0, 28).collidepoint(pos):
@@ -1978,19 +1996,26 @@ class ReplayViewer:
         pix = g.renderer.render()
         return pygame.image.frombuffer(pix.tobytes(), (W, H), "RGB")
 
-    def draw_hud(self, surf, fonts):
+    def draw_hud(self, surf, fonts, for_video=False):
         small, mid, big = fonts
-        panel(surf, (12, 12, 330, 118))
-        draw_text(surf, mid, "REPLAY", (24, 18), (255, 200, 80))
-        draw_text(surf, small, f"{fmt(self.pos_t)} / {fmt(self.dur)}", (24, 56))
-        draw_text(surf, small, f"Speed {self.SPEEDS[self.speed_i]:g}x   {'PLAYING' if self.playing else 'PAUSED'}", (24, 78))
-        draw_text(surf, small, f"Camera: {self.names[self.cam_i]}", (24, 100))
+        if for_video:
+            panel(surf, (12, 12, 330, 76))
+            draw_text(surf, small, f"{fmt(self.pos_t)} / {fmt(self.dur)}", (24, 20))
+            draw_text(surf, small, f"Camera: {self.names[self.cam_i]}", (24, 44))
+        else:
+            panel(surf, (12, 12, 330, 118))
+            draw_text(surf, mid, "REPLAY", (24, 18), (255, 200, 80))
+            draw_text(surf, small, f"{fmt(self.pos_t)} / {fmt(self.dur)}", (24, 56))
+            draw_text(surf, small, f"Speed {self.SPEEDS[self.speed_i]:g}x   {'PLAYING' if self.playing else 'PAUSED'}", (24, 78))
+            draw_text(surf, small, f"Camera: {self.names[self.cam_i]}", (24, 100))
         panel(surf, (W - 262, 12, 250, 40))
         draw_text(surf, small, self.info, (W - 252, 22))
         # latest event banner
         k = int(np.searchsorted(self.ev_t, self.pos_t, side="right")) - 1
         if k >= 0 and self.pos_t - self.ev_t[k] < 2.5 and self.ev_text[k] != "start":
             draw_text(surf, mid, self.ev_text[k].replace("_", " "), (W // 2, 110), (255, 230, 80), center=True)
+        if for_video:
+            return
         # timeline
         pygame.draw.rect(surf, (40, 40, 40), self.bar)
         pygame.draw.rect(surf, (80, 200, 255), (self.bar.x, self.bar.y, int(self.bar.w * self.pos_t / self.dur), self.bar.h))
@@ -1998,8 +2023,67 @@ class ReplayViewer:
             x = self.bar.x + int(self.bar.w * et / self.dur)
             pygame.draw.line(surf, (255, 200, 80), (x, self.bar.y - 5), (x, self.bar.y + self.bar.h + 5), 2)
         pygame.draw.rect(surf, (230, 230, 230), self.bar, 1)
-        draw_text(surf, small, "SPACE pause | LEFT/RIGHT 5s | UP/DOWN speed | C camera | R restart | click bar to seek | ESC menu",
+        draw_text(surf, small, "SPACE pause | LEFT/RIGHT 5s | UP/DOWN speed | C cam | E export MP4 | R restart | ESC",
                   (12, H - 28), (210, 210, 210))
+        if self.toast_text and pygame.time.get_ticks() < self.toast_until:
+            draw_text(surf, small, self.toast_text, (W // 2, H - 96), (130, 255, 160), center=True)
+
+    def export_mp4(self, screen, fonts, fps=30):
+        """Re-render the whole replay with the current camera into videos/*.mp4."""
+        try:
+            import imageio.v2 as imageio
+        except ImportError:
+            self.say("MP4 export needs:  pip install imageio imageio-ffmpeg", 8)
+            return None
+        slug = self.names[self.cam_i].lower().replace(":", "").replace(" ", "_")
+        os.makedirs(VIDEO_DIR, exist_ok=True)
+        out = os.path.join(VIDEO_DIR, f"{self.name}_{slug}.mp4")
+        try:
+            writer = imageio.get_writer(out, fps=fps, codec="libx264", quality=8, macro_block_size=16)
+        except Exception as ex:                       # for example ffmpeg is missing
+            self.say(f"Could not start the video encoder: {ex}", 8)
+            return None
+        keep = (self.pos_t, self.playing)
+        total = int(self.dur * fps) + 1
+        cancelled = False
+        self.snap = True
+        try:
+            for k in range(total):
+                self.pos_t = min(k / fps, self.dur)
+                i = int(np.searchsorted(self.t, self.pos_t, side="right")) - 1
+                i = max(0, min(i, len(self.t) - 1))
+                self.apply(i)
+                self.last_idx = i
+                surf = self.render().copy()           # copy: the rendered surface is read-only
+                self.draw_hud(surf, fonts, for_video=True)
+                writer.append_data(np.transpose(pygame.surfarray.array3d(surf), (1, 0, 2)))
+                if k % 8 == 0:
+                    pct = (k + 1) / total
+                    screen.blit(surf, (0, 0))
+                    panel(screen, (W // 2 - 250, H // 2 - 40, 500, 80), 190)
+                    draw_text(screen, fonts[0], f"Exporting MP4... {int(pct * 100)}%   (ESC cancels)",
+                              (W // 2, H // 2 - 16), center=True)
+                    pygame.draw.rect(screen, (40, 40, 40), (W // 2 - 230, H // 2 + 8, 460, 16))
+                    pygame.draw.rect(screen, (80, 200, 255), (W // 2 - 230, H // 2 + 8, int(460 * pct), 16))
+                    pygame.display.flip()
+                    pygame.event.pump()
+                    if pygame.key.get_pressed()[pygame.K_ESCAPE]:
+                        cancelled = True
+                        break
+        finally:
+            writer.close()
+            self.pos_t, self.playing = keep
+            self.last_idx, self.snap = -1, True
+        pygame.event.clear()
+        if cancelled:
+            try:
+                os.remove(out)
+            except OSError:
+                pass
+            self.say("Export cancelled", 4)
+            return None
+        self.say(f"Saved videos/{os.path.basename(out)}", 8)
+        return out
 
     def close(self):
         self.g.close()
@@ -2250,7 +2334,9 @@ def open_replay(path, best, game=None):
         if game is None:
             game = make_game(kinds[str(z["meta_mode"])], best)
             made = True
-        return ReplayViewer(game, z)
+        rv = ReplayViewer(game, z)
+        rv.name = os.path.splitext(os.path.basename(path))[0]
+        return rv
     except Exception:
         if made and game is not None:
             game.close()
@@ -2285,8 +2371,8 @@ def main():
                     if e.key == pygame.K_ESCAPE:
                         replay.close()
                         replay = None
-                    else:
-                        replay.on_key(e.key)
+                    elif replay.on_key(e.key) == "export":
+                        replay.export_mp4(screen, fonts)
                 elif picker is not None:
                     if e.key == pygame.K_ESCAPE:
                         picker = None
@@ -2370,5 +2456,35 @@ def main():
     pygame.quit()
 
 
+def export_cli():
+    """python robot_car_game_v2.py --export replays/<file>.npz [--camera N]"""
+    args = sys.argv
+    k = args.index("--export")
+    path = args[k + 1] if len(args) > k + 1 else None
+    if not path or not os.path.exists(path):
+        print("Usage: python robot_car_game_v2.py --export replays/<file>.npz [--camera N]")
+        return
+    pygame.init()
+    screen = pygame.display.set_mode((W, H))
+    names = "consolas,menlo,dejavusansmono,couriernew,monospace"
+    fonts = (pygame.font.SysFont(names, 18, bold=True),
+             pygame.font.SysFont(names, 28, bold=True),
+             pygame.font.SysFont(names, 84, bold=True))
+    rv = open_replay(path, load_best())
+    if rv is None:
+        print("Could not open that replay (wrong version of the game?)")
+        pygame.quit()
+        return
+    if "--camera" in args and len(args) > args.index("--camera") + 1:
+        rv.cam_i = int(args[args.index("--camera") + 1]) % len(rv.names)
+    out = rv.export_mp4(screen, fonts)
+    print(f"Saved {out}" if out else rv.toast_text)
+    rv.close()
+    pygame.quit()
+
+
 if __name__ == "__main__":
-    main()
+    if "--export" in sys.argv:
+        export_cli()
+    else:
+        main()
