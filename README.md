@@ -45,12 +45,12 @@ Plain `pygame` also works if it installs on your system.
 ## Run
 
 ```bash
-python robot_car_game_v2.py
+python robot_car_simulation.py
 ```
 
 Click a scenario in the menu, or press `1` (race), `2` (delivery vs algorithm) or `3` (delivery solo).
 
-On a headless Linux machine, use `MUJOCO_GL=egl python robot_car_game_v2.py` (a display is still needed for the window).
+On a headless Linux machine, use `MUJOCO_GL=egl python robot_car_simulation.py` (a display is still needed for the window).
 
 ## Controls
 
@@ -140,7 +140,7 @@ camera. A replay only plays back with the version of the code that recorded it.
 
 ## Configuration
 
-Constants at the top of `robot_car_game_v2.py` control the behaviour, for example:
+Constants at the top of `robot_car_simulation.py` control the behaviour, for example:
 
 - `AI_MAX_V`: the autonomous robot's top speed (lower = easier to beat)
 - `LAPS`, `N_CUBES`: race length and number of blocks
