@@ -21,6 +21,7 @@ Every run is recorded as telemetry (CSV) and as a replay you can watch back from
 - **Block tracker:** a live record of every block's position and state (free, held by you, held by the algorithm, or delivered).
 - **Telemetry:** a CSV log of positions, controls and events for every run.
 - **Replays:** state-based recordings you can pause, scrub, speed up and view from several cameras.
+- **Video recording:** record replays and store in MP4 files.
 - **Menu with mouse support** and a fullscreen toggle.
 
 ## Requirements
