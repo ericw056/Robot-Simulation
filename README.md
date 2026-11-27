@@ -136,7 +136,7 @@ Press `O` (or use the menu button) to open the folder. The CSV opens in Excel, G
 
 Every run is also saved to `replays/` as a compressed `.npz` file. A replay stores the **full simulation state every frame**
 (robot poses, wheel angles, arm and claw, every block), not a video. Files are small, and the viewer can re-render the run from any
-camera. A replay only plays back with the version of the code that recorded it.
+camera. A replay only plays back with the version of the code that recorded it. From each replay, a MP4 file can be extracted and stored to `videos/`.
 
 ## Configuration
 
@@ -157,7 +157,3 @@ Constants at the top of `robot_car_simulation.py` control the behaviour, for exa
 
 - Add an **LLM** strategist that chooses the next block while the route planner does the driving.
 - Train a **vision-language-action (VLA)** policy from recordings of the scripted algorithm.
-
-## License
-
-Add a license of your choice (for example MIT) as a `LICENSE` file.
