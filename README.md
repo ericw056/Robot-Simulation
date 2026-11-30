@@ -32,7 +32,7 @@ Every run is recorded as telemetry (CSV) and as a replay you can watch back from
 
 ```bash
 git clone https://github.com/ericw056/Robot-Simulation.git
-cd <your-repo>
+cd "Robot Simulation"
 python -m venv venv
 # Windows: venv\Scripts\activate      macOS / Linux: source venv/bin/activate
 pip install -r requirements.txt
