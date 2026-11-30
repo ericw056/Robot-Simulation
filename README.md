@@ -7,7 +7,7 @@ Drive the robot yourself, race it around a track, or use its arm and claw to del
 autonomous robot, controlled by a **Manhattan-routing planning algorithm**, competes against you.
 Every run is recorded as telemetry (CSV) and as a replay you can watch back from any camera angle.
 
-> **Add a screenshot or GIF here** (for example `docs/screenshot.png`) so visitors can see it at a glance.
+`images/delivery.png`
 
 ## Features
 
