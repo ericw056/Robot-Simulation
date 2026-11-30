@@ -175,9 +175,4 @@ Constants at the top of `robot_car_simulation.py` control the behaviour, for exa
 
 ## Ideas for future work
 
-- Add an **LLM** strategist that chooses the next block while the route planner does the driving.
 - Train a **vision-language-action (VLA)** policy from recordings of the scripted algorithm.
-
-## License
-
-Add a license of your choice (for example MIT) as a `LICENSE` file.
